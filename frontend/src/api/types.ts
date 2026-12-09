@@ -64,6 +64,7 @@ export interface Contract extends ContractListItem {
   auto_renew: boolean;
   renewal_term_months: number;
   notice_period_days: number;
+  payment_terms?: string | null;
   approval_round: number;
   esign_envelope_id: string | null;
   signed_at: string | null;
@@ -84,6 +85,7 @@ export interface ContractInput {
   auto_renew?: boolean;
   renewal_term_months?: number;
   notice_period_days?: number;
+  payment_terms?: string | null;
 }
 
 export interface PendingStep extends ApprovalStep {
@@ -112,4 +114,62 @@ export interface Summary {
   by_status: Record<ContractStatus, number>;
   expiring_90_days: number;
   my_pending_approvals: number;
+}
+
+// --- AI assistant ---------------------------------------------------------------
+export interface ChatTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface ChatSource {
+  contract_id: number;
+  title: string;
+}
+
+export interface ChatReply {
+  answer: string;
+  refused: boolean;
+  mode: "generative" | "search" | "refused";
+  sources: ChatSource[];
+}
+
+export interface AssistantStatus {
+  mode: "generative" | "search";
+  provider: string | null;
+}
+
+// --- SOW import ------------------------------------------------------------------
+export type SowFieldName =
+  | "title" | "counterparty_name" | "client_name" | "start_date" | "end_date"
+  | "value" | "currency" | "payment_terms" | "notice_period_days";
+
+export interface ExtractedField {
+  value: string | number | null;
+  evidence: string | null;
+}
+
+export interface SowDraft {
+  filename: string;
+  method: string;
+  pages: number;
+  fields: Record<SowFieldName, ExtractedField>;
+  deliverables: string[];
+  missing: string[];
+  text_preview: string;
+  warning: string | null;
+}
+
+export interface SowConfirmInput {
+  title: string;
+  counterparty_name: string | null;
+  value: string | null;
+  currency: string;
+  start_date: string | null;
+  end_date: string | null;
+  notice_period_days: number;
+  payment_terms: string | null;
+  deliverables: string[];
+  edited_fields: string[];
+  reviewed: boolean;
 }

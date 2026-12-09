@@ -6,9 +6,11 @@ from fastapi.responses import JSONResponse
 
 from .adapters import Notifier, make_esign, make_storage
 from .config import Settings
-from .db import Base, make_engine, make_session_factory
+from .db import Base, add_missing_columns, make_engine, make_session_factory
 from .errors import DomainError
-from .routers import auth, contracts, workflow
+from .knowledge import HashingEmbedder
+from .llm import make_llm
+from .routers import assistant, auth, contracts, workflow
 from .seed import ensure_demo_users
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -19,8 +21,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="Contract Lifecycle Management API", version="0.1.0")
 
     engine = make_engine(settings.database_url, serverless=settings.serverless)
+    if engine.dialect.name == "postgresql":
+        # pgvector powers the knowledge layer (available on Neon, Cloud SQL and pgvector/pgvector images).
+        with engine.begin() as conn:
+            conn.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS vector")
     if settings.create_tables_on_startup:
         Base.metadata.create_all(engine)
+        for column in add_missing_columns(engine, Base.metadata):
+            logging.getLogger("clm").info("Added column %s", column)
     session_factory = make_session_factory(engine)
     if settings.seed_demo_users:
         ensure_demo_users(session_factory)
@@ -31,6 +39,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.storage = make_storage(settings, session_factory)
     app.state.esign = make_esign(settings)
     app.state.notifier = Notifier()
+    app.state.embedder = HashingEmbedder()
+    app.state.llm = make_llm(settings)
 
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,
                        allow_methods=["*"], allow_headers=["*"])
@@ -46,6 +56,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth.router)
     app.include_router(contracts.router)
     app.include_router(workflow.router)
+    app.include_router(assistant.router)
     return app
 
 # Run with:  uvicorn app.main:create_app --factory

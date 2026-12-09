@@ -123,10 +123,13 @@ class TestVercelEntrypoint:
         assert config["tool"]["vercel"]["entrypoint"] == "index:app"
 
     def test_pyproject_dependencies_match_requirements_txt(self):
+        """requirements.txt (Docker/GCP) = pyproject core deps (Vercel) + the server and gcp extras."""
         config = tomllib.loads((BACKEND / "pyproject.toml").read_text())
+        extras = config["project"]["optional-dependencies"]
         reqs = [line.strip() for line in (BACKEND / "requirements.txt").read_text().splitlines()
                 if line.strip() and not line.startswith("#")]
-        assert config["project"]["dependencies"] == reqs
+        assert sorted(config["project"]["dependencies"] + extras["server"] + extras["gcp"]) == sorted(reqs)
+        assert not any(d.startswith(("uvicorn", "google-cloud")) for d in config["project"]["dependencies"])
 
     def test_index_module_exposes_fastapi_app(self, monkeypatch, tmp_path):
         monkeypatch.setenv("CLM_DATABASE_URL", f"sqlite:///{tmp_path}/idx.db")
@@ -134,3 +137,20 @@ class TestVercelEntrypoint:
         sys.modules.pop("index", None)
         module = importlib.import_module("index")
         assert isinstance(module.app, FastAPI)
+
+
+class TestSchemaUpgradeOnStartup:
+    """Vercel creates tables at start-up instead of running Alembic; new nullable columns must still appear."""
+
+    def test_missing_nullable_columns_are_added_to_existing_tables(self, tmp_path):
+        from sqlalchemy import create_engine, inspect
+
+        url = f"sqlite:///{tmp_path}/old.db"
+        old = create_engine(url)
+        with old.begin() as conn:  # a contracts table from before payment_terms existed
+            conn.exec_driver_sql("CREATE TABLE contracts (id INTEGER PRIMARY KEY, title VARCHAR(255))")
+        old.dispose()
+
+        app = create_app(Settings(database_url=url, jwt_secret=STRONG))
+        columns = {c["name"] for c in inspect(app.state.engine).get_columns("contracts")}
+        assert "payment_terms" in columns

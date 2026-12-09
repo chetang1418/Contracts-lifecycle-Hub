@@ -64,6 +64,7 @@ class ContractCreate(_DateRangeMixin):
     auto_renew: bool = False
     renewal_term_months: int = Field(default=12, ge=1, le=120)
     notice_period_days: int = Field(default=30, ge=0, le=730)
+    payment_terms: str | None = Field(default=None, max_length=255)
 
 
 class ContractUpdate(_DateRangeMixin):
@@ -77,6 +78,7 @@ class ContractUpdate(_DateRangeMixin):
     auto_renew: bool | None = None
     renewal_term_months: int | None = Field(default=None, ge=1, le=120)
     notice_period_days: int | None = Field(default=None, ge=0, le=730)
+    payment_terms: str | None = Field(default=None, max_length=255)
 
 
 class VersionOut(ORM):
@@ -123,6 +125,7 @@ class ContractOut(ContractListItem):
     auto_renew: bool
     renewal_term_months: int
     notice_period_days: int
+    payment_terms: str | None
     approval_round: int
     esign_envelope_id: str | None
     signed_at: datetime | None
@@ -190,3 +193,31 @@ class JobResult(BaseModel):
     expired: list[int]
     renewed: list[int]
     reminders: list[int]
+
+
+# --- AI assistant ------------------------------------------------------------
+class ChatTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(max_length=4000)
+
+
+class ChatIn(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+    history: list[ChatTurn] = Field(default_factory=list, max_length=50)
+
+
+class ChatSource(BaseModel):
+    contract_id: int
+    title: str
+
+
+class ChatOut(BaseModel):
+    answer: str
+    refused: bool
+    mode: str
+    sources: list[ChatSource]
+
+
+class AssistantStatus(BaseModel):
+    mode: Literal["generative", "search"]
+    provider: str | None

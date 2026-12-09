@@ -1,5 +1,10 @@
 import type {
+  AssistantStatus,
   AuditEntry,
+  ChatReply,
+  ChatTurn,
+  SowConfirmInput,
+  SowDraft,
   Contract,
   ContractInput,
   ContractListItem,
@@ -146,6 +151,22 @@ export function createApi(options: ApiOptions = {}) {
 
     audit: (contractId: number) => request<AuditEntry[]>(`/api/contracts/${contractId}/audit`),
     summary: () => request<Summary>("/api/dashboard/summary"),
+
+    assistantStatus: () => request<AssistantStatus>("/api/assistant/status"),
+    chat: (message: string, history: ChatTurn[] = []) =>
+      post<ChatReply>("/api/assistant/chat", { message, history }),
+
+    extractSow(file: File) {
+      const form = new FormData();
+      form.append("file", file);
+      return request<SowDraft>("/api/sow/extract", { method: "POST", body: form });
+    },
+    confirmSow(file: File, data: SowConfirmInput) {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("data", JSON.stringify(data));
+      return request<Contract>("/api/sow/confirm", { method: "POST", body: form });
+    },
     expiring: (days = 90) => request<ContractListItem[]>(`/api/dashboard/expiring?days=${days}`),
   };
 }

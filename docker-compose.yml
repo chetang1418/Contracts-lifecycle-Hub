@@ -2,7 +2,7 @@
 # Demo users:        docker compose exec api python -m app.seed --demo   (password: password123)
 services:
   db:
-    image: postgres:16
+    image: pgvector/pgvector:pg16   # PostgreSQL 16 + pgvector (knowledge layer)
     environment: { POSTGRES_USER: clm, POSTGRES_PASSWORD: clm, POSTGRES_DB: clm }
     ports: ["5432:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]

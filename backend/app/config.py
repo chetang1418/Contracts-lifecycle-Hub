@@ -47,6 +47,13 @@ class Settings(BaseSettings):
 
     cors_origins: list[str] = ["http://localhost:5173"]
 
+    # Generative AI assistant (see app/llm.py). "auto" uses GEMINI_API_KEY / ANTHROPIC_API_KEY /
+    # OPENAI_API_KEY if present; with none, the assistant answers in search-only mode.
+    llm_provider: Literal["auto", "none", "gemini", "anthropic", "openai"] = "auto"
+    llm_api_key: str | None = None
+    llm_model: str | None = None
+    llm_base_url: str | None = None   # openai-compatible endpoints (Groq, Ollama, Azure OpenAI ...)
+
     finance_approval_threshold: Decimal = Decimal("50000")
     executive_approval_threshold: Decimal = Decimal("250000")
 

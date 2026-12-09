@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from sqlalchemy import JSON, Boolean, Date, DateTime, Enum, ForeignKey, Integer, LargeBinary, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.types import TypeDecorator
 
 from .db import Base
 
@@ -92,6 +93,7 @@ class Contract(Base):
     auto_renew: Mapped[bool] = mapped_column(Boolean, default=False)
     renewal_term_months: Mapped[int] = mapped_column(Integer, default=12)
     notice_period_days: Mapped[int] = mapped_column(Integer, default=30)
+    payment_terms: Mapped[str | None] = mapped_column(String(255))
     approval_round: Mapped[int] = mapped_column(Integer, default=0)
     esign_envelope_id: Mapped[str | None] = mapped_column(String(128), unique=True)
     signed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -174,4 +176,37 @@ class StoredFile(Base):
     key: Mapped[str] = mapped_column(String(512), primary_key=True)
     content_type: Mapped[str] = mapped_column(String(128))
     data: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Embedding(TypeDecorator):
+    """A float vector: pgvector's `vector` on PostgreSQL (similarity search in the database),
+    JSON elsewhere (SQLite in tests, where search falls back to Python)."""
+    impl = JSON
+    cache_ok = True
+
+    def load_dialect_impl(self, dialect):
+        if dialect.name == "postgresql":
+            from pgvector.sqlalchemy import Vector
+
+            return dialect.type_descriptor(Vector())
+        return dialect.type_descriptor(JSON())
+
+    def process_bind_param(self, value, dialect):
+        return None if value is None else [float(x) for x in value]
+
+    def process_result_value(self, value, dialect):
+        return None if value is None else [float(x) for x in value]
+
+
+class DocumentChunk(Base):
+    """Knowledge layer: a passage of a contract document and its embedding."""
+    __tablename__ = "document_chunks"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    contract_id: Mapped[int] = mapped_column(ForeignKey("contracts.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[int | None] = mapped_column(ForeignKey("contract_versions.id", ondelete="CASCADE"), index=True)
+    chunk_index: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text)
+    embedder: Mapped[str] = mapped_column(String(40))
+    embedding: Mapped[list[float]] = mapped_column(Embedding)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

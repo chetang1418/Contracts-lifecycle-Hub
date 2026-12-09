@@ -41,7 +41,7 @@ async def esign_webhook(request: Request, x_esign_signature: str | None = Header
     try:
         event = ESignEvent.model_validate_json(body)
     except ValidationError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, exc.errors()) from None
+        raise HTTPException(422, exc.errors()) from None
     contract = db.scalar(select(Contract).where(Contract.esign_envelope_id == event.envelope_id))
     if not contract:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown envelope")

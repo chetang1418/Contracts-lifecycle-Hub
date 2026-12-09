@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 from sqlalchemy.pool import NullPool, StaticPool
 
@@ -24,3 +24,26 @@ def make_engine(url: str, serverless: bool = False):
 
 def make_session_factory(engine):
     return sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+
+def add_missing_columns(engine, metadata) -> list[str]:
+    """Add nullable columns that exist in the models but not yet in the database.
+
+    For deployments that create tables at start-up instead of running Alembic (e.g. Vercel):
+    create_all() never alters existing tables. Only additive, nullable changes are applied here;
+    anything else still needs an Alembic migration.
+    """
+    inspector = inspect(engine)
+    added = []
+    with engine.begin() as conn:
+        for table in metadata.sorted_tables:
+            if not inspector.has_table(table.name):
+                continue
+            existing = {c["name"] for c in inspector.get_columns(table.name)}
+            for column in table.columns:
+                if column.name in existing or not column.nullable or column.primary_key:
+                    continue
+                col_type = column.type.compile(dialect=engine.dialect)
+                conn.exec_driver_sql(f'ALTER TABLE {table.name} ADD COLUMN "{column.name}" {col_type}')
+                added.append(f"{table.name}.{column.name}")
+    return added

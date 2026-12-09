@@ -1,12 +1,11 @@
-# Used by Vercel (dependencies + entrypoint). Docker / Cloud Run use requirements.txt;
-# tests/test_serverless.py keeps the two dependency lists identical.
+# Used by Vercel (core dependencies + entrypoint). Docker / Cloud Run install requirements.txt,
+# which adds the "server" and "gcp" extras; tests/test_serverless.py keeps the two in sync.
 [project]
 name = "clm-api"
-version = "0.1.0"
+version = "0.2.0"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi==0.165.2",
-    "uvicorn[standard]==0.54.0",
     "SQLAlchemy==2.1.10",
     "psycopg[binary]==3.3.9",
     "pydantic==2.13.5",
@@ -14,8 +13,19 @@ dependencies = [
     "PyJWT==2.15.0",
     "python-multipart==0.0.32",
     "alembic==1.20.1",
-    "google-cloud-storage>=2.18",
+    "httpx==0.29.0",
+    # knowledge layer (pgvector) and AI document reading: PDF text, OCR (RapidOCR, offline models), Word
+    "pgvector==0.5.1",
+    "pypdf==6.17.0",
+    "pypdfium2==5.14.0",
+    "python-docx==1.2.0",
+    "rapidocr==3.10.1",
+    "onnxruntime==1.29.0",
 ]
+
+[project.optional-dependencies]
+server = ["uvicorn[standard]==0.54.0"]      # not needed on Vercel (it runs the ASGI app itself)
+gcp = ["google-cloud-storage>=2.18"]        # only for CLM_STORAGE_BACKEND=gcs
 
 [tool.vercel]
 entrypoint = "index:app"

@@ -84,7 +84,8 @@ async def upload_version(request: Request, file: UploadFile = File(...),
                          db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     data = await file.read()
     return workflow.add_version(db, request.app.state.storage, request.app.state.settings, user, contract,
-                                file.filename or "document", file.content_type or "application/octet-stream", data)
+                                file.filename or "document", file.content_type or "application/octet-stream", data,
+                                embedder=request.app.state.embedder)
 
 
 @router.get("/contracts/{contract_id}/versions", response_model=list[VersionOut])

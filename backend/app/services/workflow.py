@@ -95,7 +95,7 @@ def _safe_filename(name: str) -> str:
 
 
 def add_version(db: Session, storage: Storage, settings: Settings, user: User, contract: Contract,
-                filename: str, content_type: str, data: bytes) -> ContractVersion:
+                filename: str, content_type: str, data: bytes, embedder=None, extracted=None) -> ContractVersion:
     _require(user, contract, owner=True, roles={Role.LEGAL})
     if contract.status != ContractStatus.DRAFT:
         raise Conflict("Documents can only be uploaded while the contract is a draft")
@@ -112,7 +112,15 @@ def add_version(db: Session, storage: Storage, settings: Settings, user: User, c
                               content_type=content_type, storage_key=key, size_bytes=len(data),
                               uploaded_by_id=user.id)
     db.add(version)
-    audit(db, contract.id, "version_uploaded", user, version_no=version_no, filename=filename)
+    db.flush()
+    chunks = 0
+    if embedder is not None:  # feed the knowledge layer used by the AI assistant
+        from ..documents import extract_text
+        from ..knowledge import index_document
+
+        extracted = extracted or extract_text(filename, content_type, data)
+        chunks = index_document(db, embedder, contract.id, version.id, extracted.text)
+    audit(db, contract.id, "version_uploaded", user, version_no=version_no, filename=filename, indexed_chunks=chunks)
     db.commit()
     db.refresh(version)
     return version

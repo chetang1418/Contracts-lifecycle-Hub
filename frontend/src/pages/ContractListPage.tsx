@@ -33,7 +33,10 @@ export function ContractListPage() {
     <section>
       <div className="page-header">
         <h2>Contracts</h2>
-        <Link className="button primary" to="/contracts/new">New contract</Link>
+        <div className="row">
+          <Link className="button" to="/contracts/import-sow">Import SOW (AI)</Link>
+          <Link className="button primary" to="/contracts/new">New contract</Link>
+        </div>
       </div>
 
       <div className="filters">

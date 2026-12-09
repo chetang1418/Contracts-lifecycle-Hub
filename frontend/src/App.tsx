@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, NavLink, Route, Routes } from "react-router-do
 import { ApiProvider } from "./api/ApiContext";
 import { createApi, localTokenStore } from "./api/client";
 import type { User } from "./api/types";
+import { ChatAssistant } from "./components/ChatAssistant";
 import { humanize } from "./lib/format";
 import { ApprovalsPage } from "./pages/ApprovalsPage";
 import { ContractDetailPage } from "./pages/ContractDetailPage";
@@ -10,6 +11,7 @@ import { ContractListPage } from "./pages/ContractListPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/LoginPage";
 import { NewContractPage } from "./pages/NewContractPage";
+import { SowImportPage } from "./pages/SowImportPage";
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -70,11 +72,13 @@ export default function App() {
             <Route path="/" element={<DashboardPage />} />
             <Route path="/contracts" element={<ContractListPage />} />
             <Route path="/contracts/new" element={<NewContractPage />} />
+            <Route path="/contracts/import-sow" element={<SowImportPage />} />
             <Route path="/contracts/:id" element={<ContractDetailPage user={user} />} />
             <Route path="/approvals" element={<ApprovalsPage />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         </main>
+        <ChatAssistant user={user} />
       </BrowserRouter>
     </ApiProvider>
   );

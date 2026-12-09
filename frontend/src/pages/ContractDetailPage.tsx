@@ -87,6 +87,7 @@ export function ContractDetailPage({ user }: { user: User }) {
             <dt>Renewal</dt>
             <dd>{contract.auto_renew ? `Auto-renews every ${contract.renewal_term_months} months` : "Manual"}
               {" · "}{contract.notice_period_days} days' notice</dd>
+            {contract.payment_terms && (<><dt>Payment terms</dt><dd>{contract.payment_terms}</dd></>)}
             <dt>Owner</dt><dd>{contract.owner.full_name}</dd>
             {contract.signed_at && (<><dt>Signed</dt><dd>{formatDateTime(contract.signed_at)}</dd></>)}
             {contract.esign_envelope_id && (<><dt>Envelope</dt><dd className="mono">{contract.esign_envelope_id}</dd></>)}
